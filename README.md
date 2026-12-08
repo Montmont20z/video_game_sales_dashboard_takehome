@@ -2,7 +2,6 @@
 
 An interactive dashboard for analysing historical video game sales by genre, platform, year, and region. The application uses Python, SQLite, Streamlit, and Plotly.
 
-> **Project status:** Implementation complete. All database, query, and dashboard modules are built and tested.
 
 ## 1. Objectives
 
@@ -16,7 +15,53 @@ The dashboard is designed to:
 
 The recommendations are **descriptive, data-driven rankings**, not predictions of future sales.
 
-## 2. Technology Stack
+## 2. Installation and Execution
+
+### Prerequisites
+
+- Python 3.10 or newer.
+- `vgsales.csv` downloaded from the [Kaggle dataset page](https://www.kaggle.com/datasets/gregorut/videogamesales).
+
+### Setup
+
+```bash
+# Clone the repository
+ git clone https://github.com/Montmont20z/video_game_sales_dashboard_takehome
+ cd video-game-sales-dashboard
+
+# Create and activate a virtual environment
+ python -m venv .venv
+ source .venv/bin/activate       # Linux / macOS
+ # .venv\Scripts\activate       # Windows PowerShell
+
+# Install dependencies
+ pip install -r requirements.txt
+
+# Put the source CSV here:
+# data/raw/vgsales.csv
+
+# Create games.db, import the CSV, and create the view/indexes
+ python -m scripts.import_data
+
+# Start the dashboard
+ streamlit run app.py
+```
+
+The terminal will display the local dashboard URL, usually `http://localhost:8501`.
+
+
+**requirements.txt:**
+```text
+streamlit
+pandas
+plotly
+pytest
+```
+
+SQLite and Python's `sqlite3` module are included with standard Python distributions, so no separate SQLite Python package or database server is required. Pin tested package versions before final submission for reproducibility.
+
+
+## 3. Technology Stack
 
 | Technology | Responsibility |
 |---|---|
@@ -28,13 +73,7 @@ The recommendations are **descriptive, data-driven rankings**, not predictions o
 | Plotly | Interactive charts |
 | pytest | Tests for database setup and query results |
 
-### Why SQLite and Streamlit?
-
-The dataset contains only a relatively small number of game records, and the assessment is primarily a filtering and aggregation problem. SQLite supports the required `WHERE`, `GROUP BY`, `SUM`, sorting, and window-function queries without a separate database service. Streamlit provides the web interface directly in Python.
-
-A React frontend, FastAPI server, ORM, or multi-service architecture would add setup and maintenance work without being necessary for this assessment. The SQL query functions will be kept separate from the Streamlit page code so they can be reused by another interface later.
-
-## 3. System Architecture
+## 4. System Architecture
 
 ```mermaid
 flowchart TD
@@ -59,9 +98,9 @@ The application has three main parts:
 
 The dashboard queries SQLite directly through Python's `sqlite3` module. There is no REST API between Streamlit and SQLite.
 
-## 4. Database Design
+## 5. Database Design
 
-### 4.1 Design overview
+### 5.1 Design overview
 
 Use **one physical table and one virtual view**:
 
@@ -93,7 +132,7 @@ This is sufficient for all requirements. The queries do not need relational `JOI
     +----------------------------------------------------+
 ```
 
-### 4.2 Physical table: `games`
+### 5.2 Physical table: `games`
 
 The table retains the source dataset's game-level structure. `game_id` is an internal primary key generated during import. `source_rank` preserves the dataset's original `Rank` value; it is not used as the primary key.
 
@@ -112,7 +151,7 @@ The table retains the source dataset's game-level structure. `game_id` is an int
 | `other_sales` | `REAL` | No | Other-region sales, in millions of units |
 | `global_sales` | `REAL` | No | Worldwide sales, in millions of units, as reported by the source |
 
-Suggested table definition:
+Table definition:
 
 ```sql
 CREATE TABLE IF NOT EXISTS games (
@@ -133,7 +172,7 @@ CREATE TABLE IF NOT EXISTS games (
 
 **Why not create separate `genres`, `platforms`, and `publishers` tables?** The assessment does not require maintaining those entities independently. They would introduce foreign keys and joins without adding meaningful value for this single-dataset dashboard. Text columns in `games` are adequate.
 
-### 4.3 Virtual view: `regional_sales`
+### 5.3 Virtual view: `regional_sales`
 
 The source CSV stores regional sales in four separate columns. That layout is convenient for storing the original record, but inconvenient when the user wants to select a region or compare regions in a chart.
 
@@ -203,7 +242,7 @@ The values above are illustrative only.
 
 **Important:** `global_sales` is not added to this view as a fifth region. Global sales already represents worldwide sales; treating it as another region would double-count sales in regional comparisons.
 
-### 4.4 Indexes
+### 5.4 Indexes
 
 The dataset is small, so indexes are not essential for performance. These indexes are reasonable for the main filter columns and can be created during database initialization:
 
@@ -221,9 +260,7 @@ CREATE INDEX IF NOT EXISTS idx_games_platform_genre_year
     ON games(platform, genre, release_year);
 ```
 
-Do not add indexes to every column automatically. Indexes use disk space and add work when rows are inserted or updated. Add more only if query profiling shows a need.
-
-### 4.5 Data import and validation
+### 5.5 Data import and validation
 
 The CSV is imported **once during database setup**, not every time a user changes a dashboard filter.
 
@@ -240,7 +277,7 @@ Import procedure:
 
 For a repeatable local import, either create a fresh database or clear and repopulate `games` inside a transaction. Do not append the CSV on every application startup, because that would duplicate the dataset.
 
-### 4.6 Database initialization and connection example
+### 5.6 Database initialization and connection example
 
 A minimal connection helper in `database.py` can look like this:
 
@@ -260,7 +297,7 @@ def get_connection() -> sqlite3.Connection:
 
 Create the schema and view in an initialization function called by a one-time import script. The dashboard should only open a connection and query the already-prepared database. Use a context manager or `try/finally` to ensure connections are closed.
 
-### 4.7 Filter handling and SQL safety
+### 5.7 Filter handling and SQL safety
 
 The dashboard provides four filters:
 
@@ -294,11 +331,11 @@ rows = connection.execute(
 
 For optional filters and multi-select filters, `queries.py` should build the `WHERE` conditions from a fixed, internally defined set of column names and bind all selected values as parameters. An empty selection should mean **all values**, not an invalid `IN ()` clause.
 
-## 5. Analytics and Recommendation Queries
+## 6. Analytics and Recommendation Queries
 
 All sales values are expressed in **millions of units**, not currency. The query examples below illustrate the main calculations; the actual query functions should add the selected filters using parameterised conditions.
 
-### 5.1 Sales summary / KPI cards
+### 6.1 Sales summary / KPI cards
 
 Use the `regional_sales` view so the sales total responds to the selected region filter:
 
@@ -314,7 +351,7 @@ WHERE region IN ('North America', 'Europe')
 
 The filter values above are examples. In the application, use placeholders rather than hard-coded values.
 
-Suggested KPI cards:
+KPI cards:
 
 - **Sales in selected region(s):** sum of `regional_sales.sales` for the active region selection.
 - **Games:** number of distinct game records in the current selection.
@@ -323,7 +360,7 @@ Suggested KPI cards:
 
 If a separate worldwide total is displayed, calculate it from `games.global_sales`. Do not add `global_sales` to regional sales. The sum of regional figures can differ slightly from `global_sales` due to source rounding.
 
-### 5.2 Sales by genre, platform, and region
+### 6.2 Sales by genre, platform, and region
 
 ```sql
 SELECT
@@ -337,7 +374,7 @@ ORDER BY total_sales DESC;
 
 Use the same pattern to aggregate by `platform` or `region`. These result sets feed the corresponding Plotly bar charts.
 
-### 5.3 Sales trend by year
+### 6.3 Sales trend by year
 
 ```sql
 SELECT
@@ -352,7 +389,7 @@ ORDER BY release_year;
 
 Rows with an unknown release year can still contribute to non-time-based summaries, but cannot be plotted on the year axis or matched to a selected year range.
 
-### 5.4 Popular games
+### 6.4 Popular games
 
 ```sql
 SELECT
@@ -368,7 +405,7 @@ LIMIT 10;
 
 This returns the top 10 games by combined sales across the selected regions. Apply genre, platform, and year filters to the same query. Group by `game_id` as well as name so two distinct source records with the same title are not accidentally merged.
 
-### 5.5 Recommendation A — Best genre for each platform and region
+### 6.5 Recommendation A — Best genre for each platform and region
 
 First aggregate sales by platform, region, and genre. Then rank genres within each platform-region pair using a window function:
 
@@ -406,7 +443,7 @@ ORDER BY platform, region;
 
 This returns the top genre for every platform-region pair. `RANK()` preserves ties, so two genres with equal top sales can both be reported. The result includes `game_count` to show how many game records support the total.
 
-### 5.6 Recommendation B — Best historical genre/platform/region combination
+### 6.6 Recommendation B — Best historical genre/platform/region combination
 
 ```sql
 SELECT
@@ -424,13 +461,7 @@ LIMIT 10;
 
 The first row is the highest-selling combination in the selected period. Showing the top 10 gives the user context instead of displaying only one result.
 
-### 5.7 Recommendation filter scope
-
-For consistency, the dashboard should display the active filter scope next to each result. The simplest implementation applies all active filters to all dashboard queries. As a result, selecting one genre restricts the recommendation candidates to that genre. The user should clear the Genre filter to compare all genres; likewise, clear Platform or Region to compare across all platforms or regions.
-
-If the implementation later provides an **all-market recommendation** that deliberately ignores one or more filters, label it clearly and explain which filters are ignored. Do not silently produce results from a different scope than the rest of the dashboard.
-
-## 6. Dashboard Layout
+## 7. Dashboard Layout
 
 ### Global sidebar filters
 
@@ -443,14 +474,14 @@ Every chart, KPI, and table should refresh when a filter changes. Include a rese
 
 ### Sales Overview
 
-Suggested KPI cards:
+KPI cards:
 
 1. Sales in selected region(s), in millions of units.
 2. Number of games in the current selection.
 3. Number of platforms in the current selection.
 4. Top-selling game in the current selection.
 
-Suggested charts:
+Charts:
 
 - Sales by genre — bar chart.
 - Sales by platform — bar chart.
@@ -467,7 +498,7 @@ Show two clearly separated sections:
 
 Use clear labels and units. A high total may partly reflect a larger number of released games, so show game counts and consider average sales per game as supporting context.
 
-## 7. Project Structure
+## 8. Project Structure
 
 ```text
 video-game-sales-dashboard/
@@ -500,50 +531,6 @@ Keep the Python modules focused:
 
 For this assessment, this is enough separation. Avoid adding service classes, repositories, dependency injection, or an API layer unless a concrete requirement appears.
 
-## 8. Installation and Execution
-
-### Prerequisites
-
-- Python 3.10 or newer.
-- `vgsales.csv` downloaded from the [Kaggle dataset page](https://www.kaggle.com/datasets/gregorut/videogamesales).
-
-### Setup
-
-```bash
-# Clone the repository
- git clone <repository-url>
- cd video-game-sales-dashboard
-
-# Create and activate a virtual environment
- python -m venv .venv
- source .venv/bin/activate       # Linux / macOS
- # .venv\Scripts\activate       # Windows PowerShell
-
-# Install dependencies
- pip install -r requirements.txt
-
-# Put the source CSV here:
-# data/raw/vgsales.csv
-
-# Create games.db, import the CSV, and create the view/indexes
- python -m scripts.import_data
-
-# Start the dashboard
- streamlit run app.py
-```
-
-The terminal will display the local dashboard URL, usually `http://localhost:8501`.
-
-Suggested `requirements.txt`:
-
-```text
-streamlit
-pandas
-plotly
-pytest
-```
-
-SQLite and Python's `sqlite3` module are included with standard Python distributions, so no separate SQLite Python package or database server is required. Pin tested package versions before final submission for reproducibility.
 
 ## 9. Testing Strategy
 
@@ -576,35 +563,16 @@ pytest -q
 - Sales are reported in millions of units, not revenue or profit.
 - The dataset's figures are reported estimates, not audited financial results.
 - The dataset is described as containing games with sales above 100,000 copies, which creates selection bias toward higher-selling games.
-- Some release years are missing. Keep those values unknown rather than inventing a year.
+- Some release years are missing.
 - `global_sales` may differ slightly from the sum of the four regional sales columns because of rounding. Use `global_sales` for a worldwide metric and the regional columns/view for region-specific metrics.
 - Total genre sales are influenced by the number of games released in that genre. Include game counts and, where useful, average sales per game for context.
 
-## 11. Presentation-Day Walkthrough
+## 11. Possible Future Improvements
 
-A clear 5–8 minute walkthrough can follow this order:
 
-1. **Problem and dataset:** introduce the four filters and the questions the dashboard answers.
-2. **Database design:** show the `games` table and explain why it stores the original game-level record in one place.
-3. **Regional view:** explain how `regional_sales` uses `UNION ALL` to turn four regional columns into rows, without physically duplicating data or adding a fifth global region.
-4. **Interactive dashboard:** change genre, platform, year, and region; show KPI cards and charts responding to the selected filters.
-5. **Popular games:** explain how SQL groups game records and sums sales across the selected regions.
-6. **Recommendations:** explain the `GROUP BY` and window-function ranking for the best genre per platform/region, then show the highest-sales genre/platform/region combination.
-7. **Data quality and limitations:** mention missing years, reported estimates, and why historical sales rankings are not future predictions.
-8. **Testing:** briefly show the tests using a small SQLite test database.
-
-### Suggested explanation of the database design
-
-"I chose SQLite because the dataset is small and the requirements are mainly filtering, grouping, and ranking. The `games` table stores each original game record once, including its four regional sales fields. I created a `regional_sales` view using `UNION ALL` so that regional analysis can use a normal `region` filter and `GROUP BY` query. The view is virtual, so I don't maintain a duplicated regional table. All dashboard queries use parameterised SQL through Python's `sqlite3` module."
-
-## 12. Possible Future Improvements
-
-These are optional and outside the core assessment scope:
-
+- Add Local LLM to directly query the database and answer user's question
 - Add publisher filters and publisher-performance analysis.
 - Add average sales per game and market-share comparisons.
-- Allow users to download filtered results as CSV.
-- Add platform or region comparison views.
 - Add a FastAPI backend and separate JavaScript frontend if the application later needs multiple clients or independent deployment.
 - Add forecasting only if the objective changes from historical ranking to predicting future sales and a defensible evaluation method is available.
 

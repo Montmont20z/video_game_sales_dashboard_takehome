@@ -270,6 +270,16 @@ def get_best_combination(connection: sqlite3.Connection, filters: Dict[str, Any]
     conditions: List[str] = []
     params: List[Any] = []
 
+    if filters.get("genre"):
+        placeholders = ",".join(["?"] * len(filters["genre"]))
+        conditions.append(f"genre IN ({placeholders})")
+        params.extend(filters["genre"])
+
+    if filters.get("platform"):
+        placeholders = ",".join(["?"] * len(filters["platform"]))
+        conditions.append(f"platform IN ({placeholders})")
+        params.extend(filters["platform"])
+
     if filters.get("release_year_start") is not None:
         conditions.append("release_year >= ?")
         params.append(filters["release_year_start"])
@@ -277,6 +287,11 @@ def get_best_combination(connection: sqlite3.Connection, filters: Dict[str, Any]
     if filters.get("release_year_end") is not None:
         conditions.append("release_year <= ?")
         params.append(filters["release_year_end"])
+
+    if filters.get("regions"):
+        placeholders = ",".join(["?"] * len(filters["regions"]))
+        conditions.append(f"region IN ({placeholders})")
+        params.extend(filters["regions"])
 
     where = ""
     if conditions:
