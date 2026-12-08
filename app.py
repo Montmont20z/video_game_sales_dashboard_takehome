@@ -74,33 +74,45 @@ def load_filter_options() -> dict:
 
 options = load_filter_options()
 
+
+def reset_filters():
+    st.session_state["genre_filter"] = options["genres"]
+    st.session_state["platform_filter"] = options["platforms"]
+    st.session_state["region_filter"] = options["regions"]
+    st.session_state["year_range"] = (
+        options["year_min"],
+        options["year_max"],
+    )
+
+
 with st.sidebar:
     st.header("Filters")
-
     selected_genres = st.multiselect(
         "Genre",
         options=options["genres"],
         default=options["genres"],
+        key="genre_filter",
     )
     selected_platforms = st.multiselect(
         "Platform",
         options=options["platforms"],
         default=options["platforms"],
+        key="platform_filter",
     )
     selected_regions = st.multiselect(
         "Region",
         options=options["regions"],
         default=options["regions"],
+        key="region_filter",
     )
     year_min, year_max = st.slider(
         "Year Range",
         min_value=options["year_min"],
         max_value=options["year_max"],
         value=(options["year_min"], options["year_max"]),
+        key="year_range",
     )
-
-    if st.button("Reset Filters"):
-        st.session_state.reset_triggered = True
+    st.button("Reset Filters", on_click=reset_filters)
 
 filters = {
     "genre": selected_genres if selected_genres else [],
@@ -109,11 +121,6 @@ filters = {
     "release_year_start": year_min,
     "release_year_end": year_max,
 }
-
-if st.session_state.pop("reset_triggered", False):
-    st.rerun()
-if st.session_state.pop("reset_triggered", False):
-    st.rerun()
 
 # ---------------------------------------------------------------------------
 # Sales Overview — KPI cards

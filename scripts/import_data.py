@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 # Ensure the project root is on sys.path so database module can be imported
-project_root = Path(__file__).resolve().parent
+project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
 from database import DB_PATH, import_csv
