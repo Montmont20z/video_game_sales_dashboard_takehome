@@ -280,7 +280,7 @@ else:
 st.subheader("Best Historical Genre / Platform / Region Combination")
 conn = get_connection()
 try:
-    best_combo_df = get_best_combination(conn, filters, limit=20)
+    best_combo_df = get_best_combination(conn, filters, limit=10)
 finally:
     conn.close()
 

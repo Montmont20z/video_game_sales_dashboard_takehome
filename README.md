@@ -408,6 +408,7 @@ This returns the top 10 games by combined sales across the selected regions. App
 ### 6.5 Recommendation A — Best genre for each platform and region
 
 First aggregate sales by platform, region, and genre. Then rank genres within each platform-region pair using a window function:
+**"What is the best-selling genre for every platform and region?"**
 
 ```sql
 WITH genre_totals AS (
@@ -444,7 +445,7 @@ ORDER BY platform, region;
 This returns the top genre for every platform-region pair. `RANK()` preserves ties, so two genres with equal top sales can both be reported. The result includes `game_count` to show how many game records support the total.
 
 ### 6.6 Recommendation B — Best historical genre/platform/region combination
-
+**"What are the top 10 combinations of genre, platform, and region across the entire dataset?"**
 ```sql
 SELECT
     genre,
